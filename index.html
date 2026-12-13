@@ -892,8 +892,10 @@
           pause: () => audio.pause(),
           nexttrack: () => nextTrack(),
           previoustrack: () => previousTrack(),
-          seekbackward: details => { audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10)); },
-          seekforward: details => { audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + (details.seekOffset || 10)); },
+          // Some phones/headsets expose track-skip gestures as seek actions.
+          // Treat those as whole-track navigation rather than 10-second scrubbing.
+          seekbackward: () => previousTrack(true),
+          seekforward: () => nextTrack(),
           seekto: details => { if (Number.isFinite(details.seekTime)) audio.currentTime = details.seekTime; }
         };
         Object.entries(actions).forEach(([action, handler]) => {
@@ -938,9 +940,12 @@
         if (next) playTrack(next.id, list);
         else { audio.pause(); audio.currentTime = 0; updatePlayButton(); }
       }
-      function previousTrack() {
+      function previousTrack(forcePreviousSong = false) {
         if (!currentTrack()) return;
-        if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+        // Physical headset previous-track gestures should always go to the
+        // previous song; the on-screen Previous button keeps the usual
+        // restart-current-song behavior when playback is past the first 3 sec.
+        if (!forcePreviousSong && audio.currentTime > 3) { audio.currentTime = 0; return; }
         const list = visibleTracks();
         const at = list.findIndex(t => t.id === currentId);
         if (at > 0) playTrack(list[at - 1].id, list);
